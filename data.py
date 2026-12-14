@@ -18,24 +18,46 @@ binary cross-entropy, so we take the observation to be the whole 5-card hand
 
 Our own choice (not specified in the paper): moving into the edge of the grid
 leaves the agent where it is ("wall"). A "torus" option (wrap around) is also given.
+
+Extension (prediction horizon, after Ratzon & Barak, "Prediction horizon shapes
+representations in predictive learning", arXiv 2511.09290): with horizon A the agent
+may jump 1..A cells in one of the four directions (plus "stay"), so there are 4A + 1
+actions. A = 1 is the original card game. Their paper drops (state, action) pairs that
+would leave the world; boundary="discard" does the same here.
 """
 
 import numpy as np
 
-ACTION_NAMES = ["stay", "N", "S", "W", "E"]
-# (d_row, d_col) for each action; row 0 is the top (north) row
-ACTION_DELTAS = [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)]
+DIRECTIONS = [("N", (-1, 0)), ("S", (1, 0)), ("W", (0, -1)), ("E", (0, 1))]
+
+
+def make_actions(horizon=1):
+    """stay, then N1 S1 W1 E1, N2 S2 W2 E2, ... up to distance `horizon`.
+    For horizon = 1 the names are stay, N, S, W, E (the original card game)."""
+    names, deltas = ["stay"], [(0, 0)]
+    for d in range(1, horizon + 1):
+        for name, (dr, dc) in DIRECTIONS:
+            names.append(name if horizon == 1 else f"{name}{d}")
+            deltas.append((d * dr, d * dc))
+    return names, deltas
+
+
+# kept for backward compatibility (horizon = 1)
+ACTION_NAMES, ACTION_DELTAS = make_actions(1)
 
 
 class CardGame:
     def __init__(self, grid_size=5, n_cards=40, cards_per_state=5,
-                 boundary="wall", seed=0):
-        assert boundary in ("wall", "torus")
+                 boundary="wall", seed=0, horizon=1):
+        assert boundary in ("wall", "torus", "discard")
+        assert 1 <= horizon < grid_size
         self.grid_size = grid_size
         self.n_states = grid_size * grid_size
         self.n_cards = n_cards
         self.cards_per_state = cards_per_state
-        self.n_actions = len(ACTION_NAMES)
+        self.horizon = horizon
+        self.action_names, self.action_deltas = make_actions(horizon)
+        self.n_actions = len(self.action_names)
         self.boundary = boundary
         self.rng = np.random.default_rng(seed)
 
@@ -70,12 +92,14 @@ class CardGame:
 
     def _move(self, s, a):
         row, col = self.coords(s)
-        dr, dc = ACTION_DELTAS[a]
+        dr, dc = self.action_deltas[a]
         r2, c2 = row + dr, col + dc
         if self.boundary == "torus":
             r2 %= self.grid_size
             c2 %= self.grid_size
         elif not (0 <= r2 < self.grid_size and 0 <= c2 < self.grid_size):
+            if self.boundary == "discard":
+                return -1                          # leaves the world: pair is dropped
             r2, c2 = row, col                      # bumped into the wall: stay
         return self.state_id(r2, c2)
 
@@ -97,15 +121,19 @@ class CardGame:
 
     def all_pairs(self, mode="predict"):
         """
-        Every (state, action) pair once: 25 x 5 = 125 rows.
+        Every (state, action) pair once: 25 x 5 = 125 rows for the original game
+        (fewer with boundary="discard", more with a larger horizon).
         mode="predict":    target = observation of the NEXT state
         mode="autoencode": target = observation of the CURRENT state
-        Returns X (125, 45), Y (125, 40), and a dict of labels for plotting later.
+        Returns X (n_pairs, n_cards + n_actions), Y (n_pairs, n_cards), and a dict of
+        labels for plotting later.
         """
         assert mode in ("predict", "autoencode")
         states = np.repeat(np.arange(self.n_states), self.n_actions)
         actions = np.tile(np.arange(self.n_actions), self.n_states)
         next_states = self.next_state[states, actions]
+        keep = next_states >= 0                    # only matters for boundary="discard"
+        states, actions, next_states = states[keep], actions[keep], next_states[keep]
 
         X = self.encode_input(states, actions)
         Y = self.obs[next_states] if mode == "predict" else self.obs[states]
@@ -116,6 +144,8 @@ class CardGame:
             # grid coordinates of the next state: we will colour the PCA plot by these
             "next_row": next_states // self.grid_size,
             "next_col": next_states % self.grid_size,
+            "grid_size": self.grid_size,
+            "horizon": self.horizon,
         }
         return X, Y, labels
 
@@ -138,7 +168,8 @@ class CardGame:
     def describe(self):
         print(f"Grid {self.grid_size}x{self.grid_size} = {self.n_states} states, "
               f"{self.n_cards} cards, {self.cards_per_state} cards per state, "
-              f"boundary = {self.boundary}")
+              f"boundary = {self.boundary}, horizon = {self.horizon} "
+              f"({self.n_actions} actions)")
         print("\nHands on the grid (row 0 = north):")
         for r in range(self.grid_size):
             row = [" ".join(f"{c:2d}" for c in self.hands[self.state_id(r, c)])
@@ -177,6 +208,18 @@ def self_check(seed=0):
 
     states, actions = game.random_walk(10)
     print("\nRandom walk:", [game.coords(s) for s in states])
+
+    # prediction-horizon worlds: A = 1 with "discard" drops the 20 wall bumps;
+    # larger A adds longer jumps, and every kept pair lands where it should
+    for A in range(1, game.grid_size):
+        g = CardGame(seed=seed, horizon=A, boundary="discard")
+        X, Y, labels = g.all_pairs("predict")
+        assert X.shape[1] == g.n_cards + 4 * A + 1
+        for s, a, s2 in zip(labels["state"], labels["action"], labels["next_state"]):
+            (r, c), (dr, dc) = g.coords(s), g.action_deltas[a]
+            assert g.coords(s2) == (r + dr, c + dc)
+        assert np.array_equal(g.obs, game.obs)      # same hands for every horizon
+        print(f"horizon {A}: {g.n_actions:2d} actions, {len(X):3d} valid (state, action) pairs")
     print("\nAll checks passed.")
 
 

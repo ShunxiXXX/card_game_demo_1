@@ -4,6 +4,7 @@ Step 2: train the network on the card game.
 Usage:
     python train.py --mode predict
     python train.py --mode autoencode
+    python train.py --mode predict --horizon 3 --boundary discard   # prediction-horizon runs
 
 Network (following the paper): 45 inputs -> 100 sigmoid units -> 100 tanh units -> 40 outputs.
 Loss: binary cross-entropy (each of the 40 cards is a yes/no question: "is it in the target hand?").
@@ -11,7 +12,9 @@ Optimizer: RMSprop, lr 1e-4, rho 0.95, eps 1e-7.
 Learning rate halved after 8 epochs without improvement; stop after 25 epochs without improvement.
 
 Output: results/<mode>_seed<seed>.npz with the hidden activations of all 125 inputs,
-which step 3 will plot with PCA.
+which step 3 will plot with PCA. With --horizon / --boundary other than the defaults,
+the file goes to results/horizon/<mode>_A<horizon>_<boundary>_seed<seed>.npz
+(or to --out if given).
 """
 
 import argparse
@@ -66,17 +69,27 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=["predict", "autoencode"], default="predict")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--horizon", type=int, default=1,
+                        help="largest jump (in cells) of one action; 1 = original game")
+    parser.add_argument("--boundary", choices=["wall", "torus", "discard"], default="wall")
+    parser.add_argument("--out", default=None, help="output .npz path")
+    parser.add_argument("--threads", type=int, default=0, help="torch CPU threads (0 = default)")
     args = parser.parse_args()
 
+    if args.threads:
+        torch.set_num_threads(args.threads)
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
 
-    game = CardGame(seed=0)                     # same world for every run
+    # same hands (world seed 0) for every run; only the actions differ with the horizon
+    game = CardGame(seed=0, horizon=args.horizon, boundary=args.boundary)
     X_np, Y_np, labels = game.all_pairs(args.mode)
     X = torch.tensor(X_np)
     Y = torch.tensor(Y_np)
+    print(f"{args.mode}, horizon {args.horizon}, boundary {args.boundary}: "
+          f"{len(X)} (hand, action) pairs, {X.shape[1]} inputs")
 
-    model = CardNet()
+    model = CardNet(n_in=X.shape[1], n_out=Y.shape[1])
     loss_fn = nn.BCEWithLogitsLoss()
     optimizer = torch.optim.RMSprop(model.parameters(), lr=LR, alpha=0.95, eps=1e-7)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
@@ -111,12 +124,17 @@ def main():
                 print(f"early stop at epoch {epoch}")
                 break
 
-    # save hidden activations of all 125 inputs for step 3
+    # save hidden activations of all inputs for step 3
     with torch.no_grad():
         _, h1, h2 = model(X)
-    os.makedirs("results", exist_ok=True)
-    path = f"results/{args.mode}_seed{args.seed}.npz"
-    np.savez(path, h1=h1.numpy(), h2=h2.numpy(), **labels)
+    if args.out:
+        path = args.out
+    elif args.horizon == 1 and args.boundary == "wall":
+        path = f"results/{args.mode}_seed{args.seed}.npz"
+    else:
+        path = f"results/horizon/{args.mode}_A{args.horizon}_{args.boundary}_seed{args.seed}.npz"
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    np.savez(path, h1=h1.numpy(), h2=h2.numpy(), final_loss=val_loss, exact_acc=acc, **labels)
     print(f"final loss {val_loss:.5f}, exact-hand acc {acc:.3f}; saved {path}")
 
 

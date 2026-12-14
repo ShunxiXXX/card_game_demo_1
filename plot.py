@@ -49,7 +49,9 @@ def participation_ratio(H):
 def analyse(path, layer, mode):
     d = np.load(path)
     H = d[layer]
-    # which grid state does each of the 125 rows "stand for"?
+    if "grid_size" in d:                  # older result files do not store it (they are 5x5)
+        assert int(d["grid_size"]) == GRID
+    # which grid state does each row (input pair) "stand for"?
     s = d["next_state"] if mode == "predict" else d["state"]
     rows, cols = s // GRID, s % GRID
     Z, var = pca(H, 2)
