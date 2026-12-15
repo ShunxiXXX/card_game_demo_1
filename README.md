@@ -50,7 +50,7 @@ Following their setup, horizon A here means an action can jump 1, ..., A cells n
 What I see:
 
 - Going from A = 1 to A = 2 makes the map clearly cleaner (R² 0.85 -> 0.96, with less spread across seeds) and the last hidden layer lower-dimensional (PR 9.6 -> 7.9). This is the direction their paper predicts.
-- After A = 2 nothing changes much. In their 1-D one-hot corridor, the horizon needed to collapse the representation grows with the size of the world (around S/2). Here the gain is already used up at A = 2 on a 5 x 5 grid.
+- After A = 2 nothing changes much. In their 1-D one-hot corridor, the horizon needed to collapse the representation grows with the size of the world (around S/2). With a side of 5 that would be 2 to 3, so saturating at A = 2 is roughly in line with it, but a single grid size cannot test the scaling.
 - The representation never collapses to 2 dimensions: PR stays around 8, even though the top 2 PCs hold an almost perfect grid. The grid sits in a few dominant directions, while the other directions still carry some variance.
 - The autoencoder control does not change with A, as expected (its target does not depend on the action).
 
