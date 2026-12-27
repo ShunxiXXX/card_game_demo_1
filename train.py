@@ -72,6 +72,8 @@ def main():
     parser.add_argument("--horizon", type=int, default=1,
                         help="largest jump (in cells) of one action; 1 = original game")
     parser.add_argument("--boundary", choices=["wall", "torus", "discard"], default="wall")
+    parser.add_argument("--deal", type=int, default=0,
+                        help="which random deal of the cards (use --out with a deal other than 0)")
     parser.add_argument("--out", default=None, help="output .npz path")
     parser.add_argument("--threads", type=int, default=0, help="torch CPU threads (0 = default)")
     args = parser.parse_args()
@@ -81,8 +83,10 @@ def main():
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
 
-    # same hands (world seed 0) for every run; only the actions differ with the horizon
-    game = CardGame(seed=0, horizon=args.horizon, boundary=args.boundary)
+    # same hands (deal 0) for every run unless --deal is given; only the actions differ with the horizon
+    if args.deal and not args.out:
+        parser.error("--deal other than 0 needs --out, so that it does not overwrite the deal-0 results")
+    game = CardGame(seed=args.deal, horizon=args.horizon, boundary=args.boundary)
     X_np, Y_np, labels = game.all_pairs(args.mode)
     X = torch.tensor(X_np)
     Y = torch.tensor(Y_np)

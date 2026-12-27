@@ -61,6 +61,23 @@ def analyse(path, layer, mode):
             "r2": r2, "var": var, "pr": participation_ratio(H)}
 
 
+def grid_colour(rows, cols):
+    """Colour of a grid cell: redder = larger column, bluer = larger row (0-based)."""
+    return np.c_[cols / (GRID - 1), 0.3 * np.ones_like(rows), rows / (GRID - 1)]
+
+
+def draw_colour_key(ax):
+    """The 5 x 5 grid itself, so that dots in the PCA plots can be traced back to a cell."""
+    k = np.arange(GRID * GRID)
+    rows, cols = k // GRID, k % GRID
+    ax.scatter(cols + 1, rows + 1, c=grid_colour(rows, cols), s=60, edgecolor="k")
+    ax.set(xlim=(0.4, GRID + 0.6), ylim=(GRID + 0.6, 0.4), aspect="equal",   # row 1 on top
+           xticks=range(1, GRID + 1), yticks=range(1, GRID + 1))
+    ax.set_xlabel("column (redder = larger)", fontsize=9)
+    ax.set_ylabel("row (bluer = larger)", fontsize=9)
+    ax.set_title("Colour key:\ntrue position on the grid", fontsize=10)
+
+
 def draw(ax, res, title):
     C = res["centroids"]
     # mesh lines between grid neighbours
@@ -72,10 +89,9 @@ def draw(ax, res, title):
             if r + 1 < GRID:
                 ax.plot(*C[[k, k + GRID]].T, color="0.6", lw=1, zorder=1)
     # individual inputs (faint) and per-state centroids (bold), coloured by grid position
-    colour = lambda rows, cols: np.c_[cols / (GRID - 1), 0.3 * np.ones_like(rows), rows / (GRID - 1)]
-    ax.scatter(*res["Z"].T, c=colour(res["rows"], res["cols"]), s=12, alpha=0.35, zorder=2)
+    ax.scatter(*res["Z"].T, c=grid_colour(res["rows"], res["cols"]), s=12, alpha=0.35, zorder=2)
     k = np.arange(GRID * GRID)
-    ax.scatter(*C.T, c=colour(k // GRID, k % GRID), s=60, edgecolor="k", zorder=3)
+    ax.scatter(*C.T, c=grid_colour(k // GRID, k % GRID), s=60, edgecolor="k", zorder=3)
     ax.set_title(f"{title}\nlinear R$^2$ of grid (row, col) from PC1-2: "
                  f"{res['r2'][0]:.2f}, {res['r2'][1]:.2f}", fontsize=10)
     ax.set_xlabel(f"PC1 ({100 * res['var'][0]:.0f}% var)")
@@ -92,9 +108,10 @@ def main():
     pred = analyse(f"results/predict_seed{args.seed}.npz", args.layer, "predict")
     auto = analyse(f"results/autoencode_seed{args.seed}.npz", args.layer, "autoencode")
 
-    fig, axes = plt.subplots(1, 2, figsize=(11, 5))
+    fig, axes = plt.subplots(1, 3, figsize=(13.2, 5), width_ratios=[4, 4, 1.9])
     draw(axes[0], pred, "Predict the NEXT hand")
     draw(axes[1], auto, "Reconstruct the CURRENT hand (autoencoder)")
+    draw_colour_key(axes[2])
     fig.suptitle(f"Hidden layer {args.layer} of the card-game network, top-2 PCs "
                  f"(colour = position on the 5x5 grid; lines join grid neighbours)", fontsize=11)
     fig.tight_layout()
