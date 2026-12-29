@@ -67,7 +67,28 @@ A larger A also means more (state, action) pairs. When every horizon is trained 
 - With 105 pairs at A = 2, 3 or 4, the networks get only 1 of the 1400 left-out pairs (5 deals together) completely right. The map does not let them answer new questions here.
 - With few pairs the position is not gone, only less dominant: from the top 10 PCs, R² is 0.86-0.90 for every horizon (shuffled cells: 0.31-0.37).
 
-This does not contradict Ratzon & Barak. They point out themselves that the number of samples grows with A, and that this makes memorising harder. I have only tested it in the card game, not in their setting.
+This does not contradict Ratzon & Barak. They point out themselves that the number of samples grows with A, and that this makes memorising harder. The results here are about the card game, not about their setting.
+
+### Longer jumps, with the same number of pairs and actions
+
+![longer jumps](results/jumps.png)
+
+Another way to control for the number of pairs, suggested by Omri Barak: compare jumps of 1, 2, 3 cells with jumps of 1, 3, 5 cells. Both worlds have the same number of actions (13) and are trained on the same number of pairs, but the second one reaches further. A jump of 5 does not fit in the 5 x 5 grid, so I used an 8 x 8 and a 10 x 10 grid. Each grey line in the figure is one deal of the cards, and the blue line is the average of the 5 deals.
+
+| grid | jumps | training pairs | R², top-2 PCs | R², top-10 PCs |
+|---|---|---|---|---|
+| 8 x 8 | 1, 2, 3 | 544 | 0.52 | 0.65 |
+| 8 x 8 | 1, 3, 5 | 544 | 0.54 | 0.73 |
+| 10 x 10 | 1, 2, 3 | 940 | 0.09 | 0.29 |
+| 10 x 10 | 1, 3, 5 | 940 | 0.13 | 0.39 |
+
+(Mean over 5 deals, one network seed each. All networks get every trained hand right. With shuffled cells, the top 10 PCs give 0.02-0.07.)
+
+- In the top 2 PCs, longer jumps do not give a clearly better map. On both grids R² goes up in 3 deals and down in 2, and on the 10 x 10 grid there is almost no map in these two PCs.
+- With the top 10 PCs, longer jumps are better in all 5 deals on both grids. The two worlds do not have exactly the same questions, so I also checked only the ones they share (stay, and jumps of 1 and 3 cells). The gain is smaller but still there in all 5 deals: 0.65 to 0.70 on the 8 x 8 grid, and 0.29 to 0.35 on the 10 x 10 grid.
+- A smaller version on the 5 x 5 grid (jumps 1, 2 or 1, 3 or 1, 4; 125 pairs each) shows no gain from longer jumps, with 2 PCs (0.88, 0.77, 0.82) or with 10 (0.94, 0.93, 0.91).
+
+So on the larger grids, reaching further does seem to add some information about the position, but not in the two main directions.
 
 ### Can the R² be trusted?
 
@@ -96,7 +117,9 @@ So the map is there, but the network also keeps other things, a large part of th
 ### What I do not know yet
 
 - Whether the number of pairs also explains the effect in the 1-D one-hot setting of the paper.
-- What happens on a larger grid. In the paper, the horizon that is needed grows with the size of the world; with a side of 5, even A = 1 is already a fifth of the world.
+- Why longer jumps help on the larger grids with 10 PCs, but not clearly with 2.
+- Why the map is so much weaker on the 10 x 10 grid. The network has the same size there, and there are still only 40 cards, so more things change than the size of the world.
+- How the full horizon sweep looks on a larger grid. In the paper, the horizon that is needed grows with the size of the world; with a side of 5, even A = 1 is already a fifth of the world. On the larger grids I have only compared the two sets of jumps above.
 - Why the cell averages of some later PCs differ between odd and even rows or columns for A = 2 (in all 5 deals), but not for A = 1.
 
 ### Run the extension
@@ -110,6 +133,9 @@ python more_pcs.py                 # results/more_pcs_A2.png
 
 python pairs_test.py               # equal numbers of pairs (55 runs)
 python check_pairs.py              # results/pairs.png
+
+python jumps_test.py               # longer jumps, equal pairs and actions (35 runs)
+python plot_jumps.py               # results/jumps.png
 
 python onehot_test.py              # one-hot states, softmax loss (60 runs)
 python depth_test.py               # linear and deeper networks (21 runs)
@@ -144,4 +170,5 @@ python plot.py --layer h1          # same for the first hidden layer
 - `plot_horizon.py`: the horizon figure and table
 - `deal_test.py`, `check_r2.py`, `more_pcs.py`: new deals of the cards, and checks of the R²
 - `pairs_test.py`, `check_pairs.py`: the horizon with equal numbers of training pairs
+- `jumps_test.py`, `plot_jumps.py`: longer jumps with equal numbers of pairs and actions
 - `onehot_test.py`, `depth_test.py`, `why_pr.py`: what sets the participation ratio
