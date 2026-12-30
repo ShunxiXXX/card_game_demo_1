@@ -90,6 +90,14 @@ Another way to control for the number of pairs, suggested by Omri Barak: compare
 
 So on the larger grids, reaching further does seem to add some information about the position, but not in the two main directions.
 
+### Are two PCs enough?
+
+![more PCs](results/more_pcs_A2.png)
+
+- At A = 2, the top 2 PCs hold 47% of the variance (mean over 5 network seeds, one deal of the cards).
+- They are enough to find the grid: R² is 0.96 with 2 PCs and 0.97 with 10. The dotted lines show the same with the cells shuffled.
+- So two PCs are enough for the map on the 5 x 5 grid, but they do not describe the whole hidden layer.
+
 ### Can the R² be trusted?
 
 ![check of R²](results/check_r2.png)
@@ -97,7 +105,6 @@ So on the larger grids, reaching further does seem to add some information about
 - Hiding one cell at a time from the readout and then guessing its position gives almost the same R² (0.95 instead of 0.96 at A = 2).
 - Giving the 25 cells random positions gives about 0.08 on average, and at most 0.38 (1000 tries for each horizon).
 - A new deal of the cards changes R² much more than a new network seed does (std 0.08 against 0.02 at A = 1). An earlier version of this README only showed the spread over seeds, which was too optimistic.
-- The top 2 PCs are enough to find the grid (R² 0.96, and 0.97 with 10 PCs), but they hold only 47% of the variance (`results/more_pcs_A2.png`).
 
 ### Why is PR about 8 and not 2?
 
