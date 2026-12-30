@@ -4,10 +4,9 @@ Is it the horizon, or just the number of questions?  Reads the runs of pairs_tes
   1. R^2 of the grid (row, col) from PC1-2 of h2 for different numbers of trained questions,
      one line per horizon. PCA and R^2 use the trained questions only.
   2. The same runs with 105 questions for every horizon, one line per deal.
-  3. Also the same number of actions: 85 questions and 5 actions, with moves down and right
-     of 1, 2 or 3 cells.
-Printed only: accuracy on the questions that were left out of training, and R^2 from the first
-10 PCs with 105 questions (next to the same with the cells shuffled).
+Printed only: accuracy on the questions that were left out of training, R^2 from the first
+10 PCs with 105 questions (next to the same with the cells shuffled), and the runs with 85
+questions and 5 actions, where only the moves down and right are 1, 2 or 3 cells long.
 
 Usage:
     python pairs_test.py
@@ -51,7 +50,7 @@ def main():
             shuffled += [r2_linear(Z, POS[rng.permutation(len(POS))[cell]]).mean() for _ in range(100)]
         print(f"A={A} n=105, 10 PCs: R2 {np.mean(real):.2f}, cells shuffled {np.mean(shuffled):.2f}")
 
-    fig, (ax_n, ax_same, ax_mix) = plt.subplots(1, 3, figsize=(16, 5), layout="constrained")
+    fig, (ax_n, ax_same) = plt.subplots(1, 2, figsize=(11, 5), layout="constrained")
     for A in N_ALL:
         ns = [n for a, n in runs if a == A]
         r2 = np.array([res[(A, n)][:, 0] for n in ns])
@@ -73,13 +72,7 @@ def main():
     mix = np.array([[score(m, 85, deal)[:2] for deal in DEALS] for m in MIXES])     # mixes x deals x (R2, PR)
     for m, v in zip(MIXES, mix):
         print(f"{m} n=85: R2 {v[:, 0].round(2)} mean {v[:, 0].mean():.3f}  PR {v[:, 1].mean():.1f}")
-    ax_mix.plot([1, 2, 3], mix[:, :, 0], color="0.7", lw=1.2, marker="o", ms=4)
-    ax_mix.plot([1, 2, 3], mix[:, :, 0].mean(1), color="C0", lw=2.5, marker="o", label="average")
-    ax_mix.plot([], [], color="0.7", marker="o", ms=4, label="each deal")
-    ax_mix.set(xlabel="cells moved by 'down' and 'right'", xticks=[1, 2, 3], ylim=(0, 1.03),
-               ylabel="R$^2$ of grid (row, col), PC1-2", title="3. 85 questions and 5 actions for all")
-    ax_mix.legend(frameon=False, loc="lower right")
-    for ax in (ax_n, ax_same, ax_mix):
+    for ax in (ax_n, ax_same):
         ax.spines[["top", "right"]].set_visible(False)
     fig.savefig("results/pairs.png", dpi=130)
 

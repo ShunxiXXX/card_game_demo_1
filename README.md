@@ -63,7 +63,7 @@ A larger A also means more (state, action) pairs. When every horizon is trained 
 | 105 pairs | 0.82 | 0.73 | 0.65 | 0.53 |
 
 - For every horizon, more pairs give a cleaner map (left panel).
-- A larger A also has more kinds of actions, so each one is seen less often. With 85 pairs and 5 actions for everyone, moves of 1, 2 or 3 cells (down and right) give 0.71, 0.74 and 0.62, so there is still no clear gain from longer jumps (right panel).
+- A larger A also has more kinds of actions, so with 105 pairs each one is seen less often. The next section keeps the number of actions the same too.
 - With 105 pairs at A = 2, 3 or 4, the networks get only 1 of the 1400 left-out pairs (5 deals together) completely right. The map does not let them answer new questions here.
 - With few pairs the position is not gone, only less dominant: from the top 10 PCs, R² is 0.86-0.90 for every horizon (shuffled cells: 0.31-0.37).
 
