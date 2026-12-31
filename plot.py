@@ -88,6 +88,9 @@ def draw(ax, res, title):
                 ax.plot(*C[[k, k + 1]].T, color="0.6", lw=1, zorder=1)
             if r + 1 < GRID:
                 ax.plot(*C[[k, k + GRID]].T, color="0.6", lw=1, zorder=1)
+    # thin line from each input to the centroid it belongs to (the mean of the inputs of that cell)
+    for z, r, c in zip(res["Z"], res["rows"].astype(int), res["cols"].astype(int)):
+        ax.plot(*np.array([z, C[r * GRID + c]]).T, color=grid_colour(r, c), lw=0.9, alpha=0.7, zorder=1.5)
     # individual inputs (faint) and per-state centroids (bold), coloured by grid position
     ax.scatter(*res["Z"].T, c=grid_colour(res["rows"], res["cols"]), s=12, alpha=0.35, zorder=2)
     k = np.arange(GRID * GRID)
@@ -113,7 +116,7 @@ def main():
     draw(axes[1], auto, "Reconstruct the CURRENT hand (autoencoder)")
     draw_colour_key(axes[2])
     fig.suptitle(f"Hidden layer {args.layer} of the card-game network, top-2 PCs "
-                 f"(colour = position on the 5x5 grid; lines join grid neighbours)", fontsize=11)
+                 f"(colour = position on the 5x5 grid; grey lines join grid neighbours)", fontsize=11)
     fig.tight_layout()
     out = f"results/lattice_{args.layer}_seed{args.seed}.png"
     fig.savefig(out, dpi=150)

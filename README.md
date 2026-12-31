@@ -20,6 +20,8 @@ A small PyTorch reimplementation of the card-game example in
 
 ![lattice](results/lattice_h2_seed0.png)
 
+Each small dot is one (state, action) pair. Each big dot is the mean of all small dots with the same answer cell, and the thin coloured lines show which small dots belong to it. The grey lines join neighbouring cells of the grid.
+
 Both networks get every hand right (100% exact-hand accuracy). Only the predictive network organises its hidden layer like the grid:
 
 | objective | linear R² of grid (row, col) from the top-2 PCs of the hidden layer |
@@ -38,6 +40,8 @@ Following their setup, horizon A here means an action can jump 1, ..., A cells n
 **Short answer: the map does get cleaner from A = 1 to A = 2, but in this game that seems to come mostly from having more training pairs, not from the longer horizon itself.**
 
 ![horizon sweep](results/horizon_sweep.png)
+
+(Top: dots and lines as in the first figure.)
 
 | objective | A | training pairs | R² of grid from top-2 PCs, h2 | participation ratio (PR), h2 |
 |---|---|---|---|---|
